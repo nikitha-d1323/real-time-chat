@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 
 const MAX_LENGTH = 2000;
 
-export default function Composer({ roomName, disabled, onSend }) {
+export default function Composer({ roomName, disabled, onSend, onTyping, onStopTyping }) {
   const [text, setText] = useState('');
   const [error, setError] = useState('');
   const box = useRef(null);
@@ -19,11 +19,18 @@ export default function Composer({ roomName, disabled, onSend }) {
     if (!content || disabled) return;
     try {
       await onSend(content);
+      onStopTyping?.();
       setText('');
       setError('');
     } catch (err) {
       setError(err.message); // the text stays in the box so nothing is lost
     }
+  }
+
+  function handleChange(e) {
+    setText(e.target.value);
+    if (e.target.value.trim()) onTyping?.();
+    else onStopTyping?.();
   }
 
   function handleKeyDown(e) {
@@ -46,7 +53,7 @@ export default function Composer({ roomName, disabled, onSend }) {
           maxLength={MAX_LENGTH}
           value={text}
           disabled={disabled}
-          onChange={(e) => setText(e.target.value)}
+          onChange={handleChange}
           onKeyDown={handleKeyDown}
           placeholder={disabled ? 'Reconnecting...' : `Message ${roomName}`}
           aria-label="Message"

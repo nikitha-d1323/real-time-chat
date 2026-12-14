@@ -1,9 +1,9 @@
 import { NavLink } from 'react-router-dom';
 import Avatar from '../Avatar';
-import { listTime, previewText, roomTitle, secondaryButton } from '../../utils';
+import { listTime, previewText, secondaryButton } from '../../utils';
 import ConnectionBadge from './ConnectionBadge';
 
-function RoomRow({ room, meId }) {
+function RoomRow({ room, meId, online }) {
   const unread = room.unread_count > 0;
   return (
     <NavLink
@@ -14,7 +14,7 @@ function RoomRow({ room, meId }) {
       }
     >
       {room.type === 'dm' ? (
-        <Avatar name={room.name} id={room.dm_user?.id} />
+        <Avatar name={room.name} id={room.dm_user?.id} online={online} />
       ) : (
         <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-500">#</span>
       )}
@@ -38,9 +38,11 @@ function RoomRow({ room, meId }) {
   );
 }
 
-export default function Sidebar({ rooms, me, connection, onBrowse, onNewRoom, onLogout }) {
+export default function Sidebar({ rooms, users, me, connection, onBrowse, onNewRoom, onNewDm, onLogout }) {
   const publicRooms = (rooms ?? []).filter((r) => r.type === 'public');
   const dms = (rooms ?? []).filter((r) => r.type === 'dm');
+  // Live online status comes from the shared people list; the room's own copy is the fallback
+  const onlineOf = (room) => users.find((u) => u.id === room.dm_user?.id)?.online ?? room.dm_user?.online ?? false;
 
   return (
     <>
@@ -66,10 +68,15 @@ export default function Sidebar({ rooms, me, connection, onBrowse, onNewRoom, on
           </div>
         )}
 
-        {dms.length > 0 && (
+        {rooms !== null && (
           <div>
-            <h2 className="px-3 pb-1 text-xs font-semibold uppercase tracking-wide text-slate-400">Direct messages</h2>
-            {dms.map((room) => <RoomRow key={room.id} room={room} meId={me.id} />)}
+            <div className="flex items-center justify-between px-3 pb-1">
+              <h2 className="text-xs font-semibold uppercase tracking-wide text-slate-400">Direct messages</h2>
+              <button onClick={onNewDm} aria-label="New message" title="New message"
+                className="rounded px-2 text-lg leading-none text-slate-500 hover:bg-slate-100">+</button>
+            </div>
+            {dms.length === 0 && <p className="px-3 py-2 text-sm text-slate-500">No conversations yet.</p>}
+            {dms.map((room) => <RoomRow key={room.id} room={room} meId={me.id} online={onlineOf(room)} />)}
           </div>
         )}
       </nav>

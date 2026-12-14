@@ -6,6 +6,7 @@ import { chatReducer, initialState } from './chatReducer';
 
 const ChatContext = createContext(null);
 const SOCKET_URL = import.meta.env.VITE_SOCKET_URL || undefined; // undefined = same address as the page
+const TITLE = 'Real-Time Chat';
 
 export function ChatProvider({ children }) {
   const { token, user, logout } = useAuth();
@@ -16,6 +17,7 @@ export function ChatProvider({ children }) {
   const stateRef = useRef(state);
   stateRef.current = state;
   const activeRef = useRef(null); // the room currently on screen
+  const typingRef = useRef({ roomId: null, lastSent: 0, timer: null });
 
   const loadRooms = useCallback(async () => {
     try {
@@ -25,9 +27,26 @@ export function ChatProvider({ children }) {
     }
   }, []);
 
+  const loadUsers = useCallback(async () => {
+    try {
+      dispatch({ type: 'users/loaded', users: await api.getUsers() });
+    } catch {
+      // not critical: dots simply stay as they were
+    }
+  }, []);
+
   const loadMessages = useCallback(async (roomId) => {
     const { messages, has_more } = await api.getMessages(roomId);
     dispatch({ type: 'messages/loaded', roomId, messages, hasMore: has_more });
+  }, []);
+
+  // Fetches the page of history before the oldest message we have
+  const loadOlder = useCallback(async (roomId) => {
+    const bucket = stateRef.current.messages[roomId];
+    const oldest = bucket?.items[0];
+    if (!oldest || !bucket.hasMore) return;
+    const { messages, has_more } = await api.getMessages(roomId, oldest.id);
+    dispatch({ type: 'messages/older', roomId, messages, hasMore: has_more });
   }, []);
 
   // Tells the server (and our other tabs) that we have seen everything in this room
@@ -36,7 +55,45 @@ export function ChatProvider({ children }) {
     socketRef.current?.emit('room:read', { room_id: roomId, message_id: messageId });
   }, []);
 
-  useEffect(() => { loadRooms(); }, [loadRooms]);
+  // "I am typing": tell the room at most every 2 seconds, and say "stopped" after a short pause
+  const stopTyping = useCallback((roomId) => {
+    const t = typingRef.current;
+    clearTimeout(t.timer);
+    if (t.roomId === roomId) {
+      socketRef.current?.emit('typing:stop', { room_id: roomId });
+      t.roomId = null;
+      t.lastSent = 0;
+    }
+  }, []);
+
+  const notifyTyping = useCallback((roomId) => {
+    const socket = socketRef.current;
+    if (!socket?.connected) return;
+    const t = typingRef.current;
+    const now = Date.now();
+    if (t.roomId !== roomId || now - t.lastSent > 2000) {
+      socket.emit('typing:start', { room_id: roomId });
+      t.roomId = roomId;
+      t.lastSent = now;
+    }
+    clearTimeout(t.timer);
+    t.timer = setTimeout(() => stopTyping(roomId), 2500);
+  }, [stopTyping]);
+
+  useEffect(() => { loadRooms(); loadUsers(); }, [loadRooms, loadUsers]);
+
+  // Typing labels expire by themselves if a "stopped typing" message never arrives
+  useEffect(() => {
+    const timer = setInterval(() => dispatch({ type: 'typing/prune', now: Date.now() }), 1000);
+    return () => clearInterval(timer);
+  }, []);
+
+  // Unread total in the browser tab title, like "(3) Real-Time Chat"
+  const totalUnread = (state.rooms ?? []).reduce((sum, room) => sum + room.unread_count, 0);
+  useEffect(() => {
+    document.title = totalUnread > 0 ? `(${totalUnread}) ${TITLE}` : TITLE;
+    return () => { document.title = TITLE; };
+  }, [totalUnread]);
 
   // ---- the live connection ----
   useEffect(() => {
@@ -50,6 +107,7 @@ export function ChatProvider({ children }) {
       // After a drop, catch up on anything we missed while offline
       if (connectedBefore) {
         const active = activeRef.current;
+        loadUsers();
         Promise.all([loadRooms(), active ? loadMessages(active).catch(() => {}) : null]).then(() => {
           // The open room was on screen the whole time, so what we just caught up on counts as read
           if (activeRef.current && document.visibilityState === 'visible') markRead(activeRef.current);
@@ -75,6 +133,12 @@ export function ChatProvider({ children }) {
     socket.on('message:deleted', (data) => dispatch({ type: 'message/deleted', ...data }));
     socket.on('room:new', ({ room }) => dispatch({ type: 'room/upsert', room }));
     socket.on('room:read', ({ room_id }) => dispatch({ type: 'room/read', room_id }));
+    socket.on('typing', (data) => dispatch({ type: 'typing/update', ...data, now: Date.now() }));
+    socket.on('presence', (data) => {
+      dispatch({ type: 'presence/update', ...data });
+      // Someone we have never seen just signed up: fetch the people list again
+      if (!stateRef.current.users.some((u) => u.id === data.user_id)) loadUsers();
+    });
 
     // Coming back to this tab counts as reading the open room
     const onVisible = () => {
@@ -87,7 +151,7 @@ export function ChatProvider({ children }) {
       socket.disconnect();
       socketRef.current = null;
     };
-  }, [token, user.id, logout, loadRooms, loadMessages, markRead]);
+  }, [token, user.id, logout, loadRooms, loadUsers, loadMessages, markRead]);
 
   // ---- actions used by the screens ----
   const openRoom = useCallback(async (roomId) => {
@@ -98,7 +162,8 @@ export function ChatProvider({ children }) {
 
   const closeRoom = useCallback((roomId) => {
     if (activeRef.current === roomId) activeRef.current = null;
-  }, []);
+    stopTyping(roomId);
+  }, [stopTyping]);
 
   const sendMessage = useCallback((roomId, content) => new Promise((resolve, reject) => {
     const socket = socketRef.current;
@@ -132,11 +197,21 @@ export function ChatProvider({ children }) {
     dispatch({ type: 'room/removed', roomId });
   }, []);
 
+  // Opens (or creates) the private conversation with one person
+  const startDm = useCallback(async (userId) => {
+    const room = await api.startDm(userId);
+    dispatch({ type: 'room/upsert', room });
+    return room;
+  }, []);
+
   const value = {
     rooms: state.rooms,
     messages: state.messages,
+    users: state.users,
+    typing: state.typing,
     connection: state.connection,
-    openRoom, closeRoom, sendMessage, deleteMessage, createRoom, joinRoom, leaveRoom, loadRooms,
+    openRoom, closeRoom, sendMessage, deleteMessage, createRoom, joinRoom, leaveRoom, startDm,
+    loadRooms, loadOlder, notifyTyping, stopTyping,
   };
   return <ChatContext.Provider value={value}>{children}</ChatContext.Provider>;
 }

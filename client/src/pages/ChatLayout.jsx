@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Outlet, useMatch, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
 import BrowseRoomsModal from '../components/chat/BrowseRoomsModal';
+import NewDmModal from '../components/chat/NewDmModal';
 import NewRoomModal from '../components/chat/NewRoomModal';
 import Sidebar from '../components/chat/Sidebar';
 import { useChat } from '../chat/ChatContext';
@@ -10,10 +11,10 @@ import { useChat } from '../chat/ChatContext';
 // On a phone only one of the two is visible at a time.
 export default function ChatLayout() {
   const { user, logout } = useAuth();
-  const { rooms, connection } = useChat();
+  const { rooms, users, connection } = useChat();
   const navigate = useNavigate();
   const roomOpen = Boolean(useMatch('/rooms/:roomId'));
-  const [modal, setModal] = useState(null); // 'browse' | 'new' | null
+  const [modal, setModal] = useState(null); // 'browse' | 'new' | 'dm' | null
 
   function handleLogout() {
     logout();
@@ -25,10 +26,12 @@ export default function ChatLayout() {
       <aside className={`${roomOpen ? 'hidden' : 'flex'} w-full flex-col border-r bg-white md:flex md:w-80`}>
         <Sidebar
           rooms={rooms}
+          users={users}
           me={user}
           connection={connection}
           onBrowse={() => setModal('browse')}
           onNewRoom={() => setModal('new')}
+          onNewDm={() => setModal('dm')}
           onLogout={handleLogout}
         />
       </aside>
@@ -39,6 +42,7 @@ export default function ChatLayout() {
 
       {modal === 'browse' && <BrowseRoomsModal onClose={() => setModal(null)} />}
       {modal === 'new' && <NewRoomModal onClose={() => setModal(null)} />}
+      {modal === 'dm' && <NewDmModal onClose={() => setModal(null)} />}
     </div>
   );
 }

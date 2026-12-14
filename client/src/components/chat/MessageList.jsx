@@ -35,23 +35,41 @@ function Bubble({ message, mine, onDelete }) {
   );
 }
 
-export default function MessageList({ roomId, messages, meId, onDelete }) {
+export default function MessageList({ roomId, messages, meId, onDelete, hasMore, loadingOlder, onLoadOlder, firstUnreadId }) {
   const scroller = useRef(null);
   const atBottom = useRef(true);
+  const snap = useRef({ roomId: null, firstId: null, height: 0, top: 0 }); // geometry after the last render
   const [showJump, setShowJump] = useState(false);
   const lastId = messages.at(-1)?.id;
+  const firstId = messages[0]?.id;
 
   const scrollToBottom = () => {
     const el = scroller.current;
     if (el) el.scrollTop = el.scrollHeight;
   };
 
-  // Opening a room always starts at the newest message
+  // Older messages were added above: keep the same messages in view instead of jumping to the top
   useLayoutEffect(() => {
-    atBottom.current = true;
+    const el = scroller.current;
+    const s = snap.current;
+    if (s.roomId === roomId && s.firstId != null && firstId != null && firstId < s.firstId) {
+      el.scrollTop = s.top + (el.scrollHeight - s.height);
+    }
+  });
+
+  // Opening a room: start at the first unread message if there is one, otherwise at the newest
+  useLayoutEffect(() => {
+    const el = scroller.current;
+    const divider = el.querySelector('[data-unread-divider]');
+    if (divider) {
+      atBottom.current = false;
+      el.scrollTop = Math.max(divider.offsetTop - 60, 0);
+    } else {
+      atBottom.current = true;
+      scrollToBottom();
+    }
     setShowJump(false);
-    scrollToBottom();
-  }, [roomId]);
+  }, [roomId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // A new message: follow it if you were at the bottom (or wrote it), otherwise offer a jump button
   useLayoutEffect(() => {
@@ -65,15 +83,39 @@ export default function MessageList({ roomId, messages, meId, onDelete }) {
     }
   }, [lastId]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Must stay last: remembers where everything is, for the "older messages" adjustment above
+  useLayoutEffect(() => {
+    const el = scroller.current;
+    snap.current = { roomId, firstId, height: el.scrollHeight, top: el.scrollTop };
+  });
+
   function handleScroll() {
     const el = scroller.current;
+    // Only a move UP counts as "wants older messages". Jumping to the unread line when a room opens does not.
+    const movedUp = el.scrollTop < snap.current.top;
+    snap.current.top = el.scrollTop;
     atBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
     if (atBottom.current) setShowJump(false);
+    if (movedUp && el.scrollTop < 120 && hasMore && !loadingOlder) onLoadOlder();
   }
 
   return (
     <div className="relative min-h-0 flex-1">
-      <div ref={scroller} onScroll={handleScroll} data-testid="messages" className="h-full overflow-y-auto px-4 py-4">
+      <div
+        ref={scroller}
+        onScroll={handleScroll}
+        data-testid="messages"
+        style={{ overflowAnchor: 'none' }}
+        className="relative h-full overflow-y-auto px-4 py-4"
+      >
+        <div className="pb-2 text-center text-xs text-slate-400" data-testid="history-top">
+          {hasMore ? (
+            loadingOlder ? 'Loading earlier messages...' : (
+              <button onClick={onLoadOlder} className="text-indigo-600 hover:underline">Load earlier messages</button>
+            )
+          ) : 'This is the start of the conversation'}
+        </div>
+
         {messages.map((message, i) => {
           const prev = messages[i - 1];
           const newDay = !prev || !sameDay(prev.created_at, message.created_at);
@@ -89,6 +131,13 @@ export default function MessageList({ roomId, messages, meId, onDelete }) {
                   <span className="h-px flex-1 bg-slate-200" />
                   {dayLabel(message.created_at)}
                   <span className="h-px flex-1 bg-slate-200" />
+                </div>
+              )}
+              {message.id === firstUnreadId && (
+                <div data-unread-divider className="my-3 flex items-center gap-3 text-xs font-semibold text-indigo-600">
+                  <span className="h-px flex-1 bg-indigo-200" />
+                  New messages
+                  <span className="h-px flex-1 bg-indigo-200" />
                 </div>
               )}
               <div className={`flex gap-2 ${startsGroup ? 'mt-3' : 'mt-0.5'} ${mine ? 'justify-end' : ''}`}>

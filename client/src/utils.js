@@ -42,3 +42,14 @@ export const primaryButton =
   'rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50';
 export const secondaryButton =
   'rounded-lg border border-slate-300 px-4 py-2 text-sm hover:bg-slate-100 disabled:opacity-50';
+
+// "online", or how long ago someone was last around
+export function lastSeenText(iso) {
+  if (!iso) return 'offline';
+  const minutes = Math.floor((Date.now() - new Date(iso).getTime()) / 60000);
+  if (minutes < 1) return 'last seen just now';
+  if (minutes < 60) return `last seen ${minutes} min ago`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `last seen ${hours} h ago`;
+  return `last seen ${new Date(iso).toLocaleDateString([], { day: 'numeric', month: 'short' })}`;
+}
