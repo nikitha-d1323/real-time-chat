@@ -2,6 +2,7 @@ import { NavLink } from 'react-router-dom';
 import Avatar from '../Avatar';
 import { listTime, previewText, secondaryButton } from '../../utils';
 import ConnectionBadge from './ConnectionBadge';
+import ThemeToggle from '../ThemeToggle';
 
 function RoomRow({ room, meId, online }) {
   const unread = room.unread_count > 0;
@@ -84,6 +85,7 @@ export default function Sidebar({ rooms, users, me, connection, onBrowse, onNewR
       <div className="flex items-center gap-3 border-t p-3">
         <Avatar name={me.username} id={me.id} />
         <span className="min-w-0 flex-1 truncate text-sm font-medium">{me.username}</span>
+        <ThemeToggle />
         <button onClick={onLogout} className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm hover:bg-slate-100">
           Log out
         </button>

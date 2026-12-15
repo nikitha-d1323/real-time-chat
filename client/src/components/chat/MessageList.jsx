@@ -4,6 +4,22 @@ import { dayLabel, formatTime, sameDay } from '../../utils';
 
 const GROUP_GAP_MS = 5 * 60 * 1000;
 
+// Turns web addresses (http or https only) into links. Everything else stays plain text.
+function renderText(text, mine) {
+  return text.split(/(https?:\/\/[^\s<>"]+)/g).map((part, i) => {
+    if (i % 2 === 0) return part; // split keeps the matched addresses at the odd positions
+    const trailing = part.match(/[.,!?;:)\]]+$/)?.[0] ?? ''; // keep a closing "." or ")" out of the link
+    const url = trailing ? part.slice(0, -trailing.length) : part;
+    return (
+      <span key={i}>
+        <a href={url} target="_blank" rel="noopener noreferrer"
+          className={`underline ${mine ? 'text-white' : 'text-indigo-600'}`}>{url}</a>
+        {trailing}
+      </span>
+    );
+  });
+}
+
 function Bubble({ message, mine, onDelete }) {
   if (message.deleted) {
     return (
@@ -29,7 +45,7 @@ function Bubble({ message, mine, onDelete }) {
           mine ? 'rounded-br-sm bg-indigo-600 text-white' : 'rounded-bl-sm border bg-white text-slate-900'
         }`}
       >
-        {message.content}
+        {renderText(message.content, mine)}
       </p>
     </div>
   );

@@ -3,3 +3,76 @@
 @tailwind utilities;
 
 html, body, #root { height: 100%; }
+
+/* ---------- Dark mode ----------
+   Switched on by the "dark" class on <html> (see ThemeToggle and index.html). */
+
+/* Soft default border color. :where() keeps this rule's priority at zero,
+   so any border-* class on an element still wins. */
+@layer base {
+  :where(html.dark) *,
+  :where(html.dark) ::before,
+  :where(html.dark) ::after {
+    border-color: #334155;
+  }
+}
+
+html.dark { color-scheme: dark; }
+html.dark body { background-color: #0f172a; color: #e2e8f0; }
+
+/* Form controls */
+html.dark input:not([type="checkbox"]):not([type="radio"]),
+html.dark select,
+html.dark textarea {
+  background-color: #0f172a;
+  color: #e2e8f0;
+}
+html.dark ::placeholder { color: #7b8aa0; opacity: 1; }
+
+/* Surfaces */
+html.dark .bg-white { background-color: #1e293b; }
+html.dark .bg-slate-50 { background-color: #0f172a; }
+html.dark .bg-slate-100 { background-color: #162033; }
+html.dark .bg-slate-200 { background-color: #334155; }
+html.dark .bg-slate-300 { background-color: #64748b; }
+html.dark .bg-slate-400 { background-color: #7b8aa0; }
+html.dark .bg-indigo-50 { background-color: #1e2547; }
+html.dark .bg-indigo-200 { background-color: #3730a3; }
+html.dark .hover\:bg-slate-50:hover,
+html.dark .hover\:bg-slate-100:hover,
+html.dark .hover\:bg-slate-200:hover { background-color: #2a3850; }
+html.dark .disabled\:bg-slate-100:disabled { background-color: #162033; }
+
+/* Text */
+html.dark .text-slate-900 { color: #f1f5f9; }
+html.dark .text-slate-700,
+html.dark .text-slate-600 { color: #cbd5e1; }
+html.dark .text-slate-500 { color: #94a3b8; }
+html.dark .text-slate-400 { color: #7b8aa0; }
+html.dark .text-indigo-600 { color: #a5b4fc; }
+html.dark .text-red-600,
+html.dark .hover\:text-red-600:hover { color: #f87171; }
+
+/* Borders */
+html.dark .border-slate-300 { border-color: #475569; }
+html.dark .border-slate-200 { border-color: #334155; }
+html.dark .border-white { border-color: #1e293b; }
+
+/* Banners */
+html.dark .bg-red-50 { background-color: #3b1219; }
+html.dark .text-red-700 { color: #fecaca; }
+html.dark .bg-amber-50 { background-color: #3a2a0a; }
+html.dark .text-amber-800 { color: #fde68a; }
+
+/* Avatars */
+html.dark .bg-indigo-100 { background-color: #312e81; }
+html.dark .text-indigo-700 { color: #c7d2fe; }
+html.dark .bg-emerald-100 { background-color: #064e3b; }
+html.dark .text-emerald-700 { color: #a7f3d0; }
+html.dark .bg-amber-100 { background-color: #78350f; }
+html.dark .bg-rose-100 { background-color: #881337; }
+html.dark .text-rose-700 { color: #fecdd3; }
+html.dark .bg-sky-100 { background-color: #0c4a6e; }
+html.dark .text-sky-700 { color: #bae6fd; }
+html.dark .bg-violet-100 { background-color: #4c1d95; }
+html.dark .text-violet-700 { color: #ddd6fe; }

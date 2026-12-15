@@ -42,6 +42,7 @@ function registerSockets(io) {
       const message = chat.createMessage(user, room_id, content);
       rt.emitMessage(io, message);
       return { message };
+      
     }));
 
     // "Alice is typing..." goes to everyone else in the room
